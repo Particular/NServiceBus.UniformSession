@@ -8,5 +8,6 @@
   <Project Path="NServiceBus.UniformSession.Testing.Tests/NServiceBus.UniformSession.Testing.Tests.csproj" />
   <Project Path="NServiceBus.UniformSession.Testing/NServiceBus.UniformSession.Testing.csproj" />
   <Project Path="Tests/Tests.csproj" />
+  <Project Path="TrimmedEndpoint/TrimmedEndpoint.csproj" />
   <Project Path="UniformSession/NServiceBus.UniformSession.csproj" />
 </Solution>
