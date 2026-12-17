@@ -1,0 +1,11 @@
+The following nullable warnings are present in NServiceBus.UniformSession.csproj.
+Changes that make this list longer should not be approved.
+-----
+
+src/UniformSession/CurrentSessionHolder.cs
+  CS8602: Dereference of a possibly null reference.
+  CS8618: Non-nullable field 'messageSession' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/UniformSession/UniformSessionFeature.cs
+  CS8618: Non-nullable field 'scope' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
