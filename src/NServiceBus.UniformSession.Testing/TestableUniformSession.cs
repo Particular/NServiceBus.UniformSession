@@ -1,6 +1,7 @@
 ﻿namespace NServiceBus.UniformSession.Testing
 {
     using System;
+    using System.Diagnostics.CodeAnalysis;
     using System.Threading;
     using System.Threading.Tasks;
     using NServiceBus.Testing;
@@ -51,13 +52,19 @@
         Task IUniformSession.Send(object message, SendOptions options, CancellationToken cancellationToken)
             => innerContext?.Send(message, options) ?? innerSession.Send(message, options, cancellationToken);
 
-        Task IUniformSession.Send<T>(Action<T> messageConstructor, SendOptions options, CancellationToken cancellationToken)
+        Task IUniformSession.Send<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.NonPublicConstructors | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.Interfaces)] T>(T message, SendOptions options, CancellationToken cancellationToken)
+            => innerContext?.Send(message, options) ?? innerSession.Send(message, options, cancellationToken);
+
+        Task IUniformSession.Send<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.NonPublicConstructors | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.Interfaces)] T>(Action<T> messageConstructor, SendOptions options, CancellationToken cancellationToken)
             => innerContext?.Send(messageConstructor, options) ?? innerSession.Send(messageConstructor, options, cancellationToken);
 
         Task IUniformSession.Publish(object message, PublishOptions options, CancellationToken cancellationToken)
             => innerContext?.Publish(message, options) ?? innerSession.Publish(message, options, cancellationToken);
 
-        Task IUniformSession.Publish<T>(Action<T> messageConstructor, PublishOptions publishOptions, CancellationToken cancellationToken)
+        Task IUniformSession.Publish<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.NonPublicConstructors | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.Interfaces)] T>(T message, PublishOptions options, CancellationToken cancellationToken)
+            => innerContext?.Publish(message, options) ?? innerSession.Publish(message, options, cancellationToken);
+
+        Task IUniformSession.Publish<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.NonPublicConstructors | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.Interfaces)] T>(Action<T> messageConstructor, PublishOptions publishOptions, CancellationToken cancellationToken)
             => innerContext?.Publish(messageConstructor, publishOptions) ?? innerSession.Publish(messageConstructor, publishOptions, cancellationToken);
     }
 }
