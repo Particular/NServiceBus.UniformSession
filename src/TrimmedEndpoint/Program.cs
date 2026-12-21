@@ -7,6 +7,8 @@ using NServiceBus.Pipeline;
 
 using NServiceBus.Configuration.AdvancedExtensibility;
 
+using var temporaryStorage = new TemporaryStorage();
+
 var configuration = new EndpointConfiguration("TrimmedEndpoint");
 string? startupDiagnostics = null;
 configuration.CustomDiagnosticsWriter((diagnostics, _) =>
@@ -19,9 +21,9 @@ configuration.UseSerialization<SystemJsonSerializer>().Options(new JsonSerialize
 {
     TypeInfoResolver = TrimmedEndpointJsonContext.Default
 });
-var storageDirectory = Path.Combine(Path.GetTempPath(), "nservicebus-learning-trimmed");
+var storageDirectory = Path.Combine(temporaryStorage.Path, "transport");
 configuration.UseTransport<LearningTransport>().StorageDirectory(storageDirectory);
-configuration.UsePersistence<LearningPersistence>();
+configuration.UsePersistence<LearningPersistence>().SagaStorageDirectory(Path.Combine(temporaryStorage.Path, "sagas"));
 // The learning saga persister serializes saga data with System.Text.Json; provide source-generated metadata for AOT.
 configuration.GetSettings().Set("LearningSagaPersistence.SerializerOptions", new JsonSerializerOptions
 {
@@ -50,44 +52,49 @@ configuration.AddHandler<UniformSessionCommandHandler>();
 configuration.AddHandler<UniformSessionReplyHandler>();
 
 var endpoint = await Endpoint.Start(configuration);
-IMessageSession session = endpoint;
-
-// Generated handler path.
-await session.SendLocal<MyCommand>(new MyCommand { SomeValue = "hello" });
-await WaitFor(() => MyHandler.Invoked);
-
-// Saga start + timeout path.
-await session.SendLocal<StartOrderCommand>(new StartOrderCommand { OrderId = "order-1" });
-await WaitFor(() => OrderSaga.Started && OrderSaga.TimedOut);
-
-// Saga handle path (correlated via OrderId).
-await session.SendLocal<HandleOrderCommand>(new HandleOrderCommand { OrderId = "order-1" });
-await WaitFor(() => OrderSaga.Handled);
-
-// Uniform session: the startup task sends outside the pipeline, the handler sends inside it.
-await WaitFor(() => UniformSessionReplyHandler.Invoked);
-
-// Outgoing-only AddMessageType path: routing to a non-existent queue exercises metadata + serialization only.
-await session.Send<OutgoingCommand>("NonExistentQueue", new OutgoingCommand { SomeValue = "outgoing" });
-
-// Unobtrusive message type: AddMessageType was called before the convention was configured, proving that
-// generated registration is evaluated against the finalized conventions in trimmed and AOT deployments.
-await session.Send<UnobtrusiveCommand>("NonExistentQueue", new UnobtrusiveCommand { SomeValue = "unobtrusive" });
-
-// The endpoint runs with assembly scanning disabled in a trimmed/AOT application, so strict registered-only
-// message metadata mode must be active: sending an unregistered message type has to fail with an actionable
-// error instead of being registered on demand.
 var strictModeVerified = false;
 try
 {
-    await session.SendLocal<UnregisteredMessage>(new UnregisteredMessage());
-}
-catch (Exception ex)
-{
-    strictModeVerified = ContainsStrictModeMessage(ex);
-}
+    IMessageSession session = endpoint;
 
-await endpoint.Stop();
+    // Generated handler path.
+    await session.SendLocal<MyCommand>(new MyCommand { SomeValue = "hello" });
+    await WaitFor(() => MyHandler.Invoked);
+
+    // Saga start + timeout path.
+    await session.SendLocal<StartOrderCommand>(new StartOrderCommand { OrderId = "order-1" });
+    await WaitFor(() => OrderSaga.Started && OrderSaga.TimedOut);
+
+    // Saga handle path (correlated via OrderId).
+    await session.SendLocal<HandleOrderCommand>(new HandleOrderCommand { OrderId = "order-1" });
+    await WaitFor(() => OrderSaga.Handled);
+
+    // Uniform session: the startup task sends outside the pipeline, the handler sends inside it.
+    await WaitFor(() => UniformSessionReplyHandler.Invoked);
+
+    // Outgoing-only AddMessageType path: routing to a non-existent queue exercises metadata + serialization only.
+    await session.Send<OutgoingCommand>("NonExistentQueue", new OutgoingCommand { SomeValue = "outgoing" });
+
+    // Unobtrusive message type: AddMessageType was called before the convention was configured, proving that
+    // generated registration is evaluated against the finalized conventions in trimmed and AOT deployments.
+    await session.Send<UnobtrusiveCommand>("NonExistentQueue", new UnobtrusiveCommand { SomeValue = "unobtrusive" });
+
+    // The endpoint runs with assembly scanning disabled in a trimmed/AOT application, so strict registered-only
+    // message metadata mode must be active: sending an unregistered message type has to fail with an actionable
+    // error instead of being registered on demand.
+    try
+    {
+        await session.SendLocal<UnregisteredMessage>(new UnregisteredMessage());
+    }
+    catch (Exception ex)
+    {
+        strictModeVerified = ContainsStrictModeMessage(ex);
+    }
+}
+finally
+{
+    await endpoint.Stop();
+}
 
 var startupDiagnosticsVerified = false;
 if (startupDiagnostics is not null)
