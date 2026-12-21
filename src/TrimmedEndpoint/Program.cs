@@ -44,6 +44,10 @@ configuration.AddHandler<MyHandler>();
 configuration.RegisterMessageMutator(new ReplacesIncomingMessageInstance());
 configuration.RegisterMessageMutator(new ReplacesOutgoingMessage());
 configuration.AddSaga<OrderSaga>();
+configuration.EnableUniformSession();
+configuration.EnableFeature<UniformSessionScenarioFeature>();
+configuration.AddHandler<UniformSessionCommandHandler>();
+configuration.AddHandler<UniformSessionReplyHandler>();
 
 var endpoint = await Endpoint.Start(configuration);
 IMessageSession session = endpoint;
@@ -59,6 +63,9 @@ await WaitFor(() => OrderSaga.Started && OrderSaga.TimedOut);
 // Saga handle path (correlated via OrderId).
 await session.SendLocal<HandleOrderCommand>(new HandleOrderCommand { OrderId = "order-1" });
 await WaitFor(() => OrderSaga.Handled);
+
+// Uniform session: the startup task sends outside the pipeline, the handler sends inside it.
+await WaitFor(() => UniformSessionReplyHandler.Invoked);
 
 // Outgoing-only AddMessageType path: routing to a non-existent queue exercises metadata + serialization only.
 await session.Send<OutgoingCommand>("NonExistentQueue", new OutgoingCommand { SomeValue = "outgoing" });
@@ -131,6 +138,21 @@ if (!ReplacesIncomingMessageInstance.Replaced || !MyHandler.ReceivedReplacedInst
     return 6;
 }
 
+if (UniformSessionCommandHandler.ReceivedMessageId is null)
+{
+    Console.Error.WriteLine("The uniform session did not send the message from the startup task.");
+    return 7;
+}
+
+Console.WriteLine("UNIFORM-SESSION-MESSAGE-SESSION-SUCCESS");
+
+if (!UniformSessionReplyHandler.Invoked || UniformSessionReplyHandler.RelatedTo != UniformSessionCommandHandler.ReceivedMessageId)
+{
+    Console.Error.WriteLine($"ReplyHandlerInvoked={UniformSessionReplyHandler.Invoked} RelatedTo={UniformSessionReplyHandler.RelatedTo} ExpectedRelatedTo={UniformSessionCommandHandler.ReceivedMessageId}");
+    return 8;
+}
+
+Console.WriteLine("UNIFORM-SESSION-PIPELINE-SUCCESS");
 Console.WriteLine("TRIM-VALIDATION-SUCCESS");
 return 0;
 
@@ -323,6 +345,8 @@ public sealed class TrimmedScenarioDiagnostics
 [JsonSerializable(typeof(StartOrderCommand))]
 [JsonSerializable(typeof(HandleOrderCommand))]
 [JsonSerializable(typeof(OrderTimeout))]
+[JsonSerializable(typeof(UniformSessionCommand))]
+[JsonSerializable(typeof(UniformSessionReply))]
 public partial class TrimmedEndpointJsonContext : JsonSerializerContext
 {
 }
