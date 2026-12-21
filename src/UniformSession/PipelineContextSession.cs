@@ -1,8 +1,11 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using NServiceBus;
 using NServiceBus.UniformSession;
+using Particular.Obsoletes;
 
 class PipelineContextSession : IUniformSession
 {
@@ -13,6 +16,10 @@ class PipelineContextSession : IUniformSession
         this.pipelineContext = pipelineContext;
     }
 
+    [PreObsolete("https://github.com/Particular/NServiceBus/issues/7906",
+        ReplacementTypeOrMember = "Send<T>(T, SendOptions, CancellationToken)",
+        Note = "The object-only overload uses message.GetType() at runtime which is not trimming safe. Use the generic overload instead.")]
+    [RequiresUnreferencedCode("When trimming is enabled, routing a message using its runtime type cannot be statically analyzed by the trimmer. Use the generic overload or, when the message type is not known at compile time, the overload accepting an explicit Type.")]
     public Task Send(object message, SendOptions options, CancellationToken cancellationToken = default)
     {
         ThrowIfClosed();
@@ -20,13 +27,31 @@ class PipelineContextSession : IUniformSession
         return pipelineContext.Send(message, options);
     }
 
-    public Task Send<T>(Action<T> messageConstructor, SendOptions options, CancellationToken cancellationToken = default)
+    [OverloadResolutionPriority(-1)]
+    public Task Send<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors
+                                                          | DynamicallyAccessedMemberTypes.NonPublicConstructors
+                                                          | DynamicallyAccessedMemberTypes.PublicProperties
+                                                          | DynamicallyAccessedMemberTypes.Interfaces)] T>(T message, SendOptions options, CancellationToken cancellationToken = default)
+    {
+        ThrowIfClosed();
+
+        return pipelineContext.Send<T>(message, options);
+    }
+
+    public Task Send<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors
+                                                          | DynamicallyAccessedMemberTypes.NonPublicConstructors
+                                                          | DynamicallyAccessedMemberTypes.PublicProperties
+                                                          | DynamicallyAccessedMemberTypes.Interfaces)] T>(Action<T> messageConstructor, SendOptions options, CancellationToken cancellationToken = default)
     {
         ThrowIfClosed();
 
         return pipelineContext.Send(messageConstructor, options);
     }
 
+    [PreObsolete("https://github.com/Particular/NServiceBus/issues/7906",
+        ReplacementTypeOrMember = "Publish<T>(T, PublishOptions, CancellationToken)",
+        Note = "The object-only overload uses message.GetType() at runtime which is not trimming safe. Use the generic overload instead.")]
+    [RequiresUnreferencedCode("When trimming is enabled, routing a message using its runtime type cannot be statically analyzed by the trimmer. Use the generic overload or, when the message type is not known at compile time, the overload accepting an explicit Type.")]
     public Task Publish(object message, PublishOptions options, CancellationToken cancellationToken = default)
     {
         ThrowIfClosed();
@@ -34,7 +59,21 @@ class PipelineContextSession : IUniformSession
         return pipelineContext.Publish(message, options);
     }
 
-    public Task Publish<T>(Action<T> messageConstructor, PublishOptions publishOptions, CancellationToken cancellationToken = default)
+    [OverloadResolutionPriority(-1)]
+    public Task Publish<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors
+                                                          | DynamicallyAccessedMemberTypes.NonPublicConstructors
+                                                          | DynamicallyAccessedMemberTypes.PublicProperties
+                                                          | DynamicallyAccessedMemberTypes.Interfaces)] T>(T message, PublishOptions options, CancellationToken cancellationToken = default)
+    {
+        ThrowIfClosed();
+
+        return pipelineContext.Publish<T>(message, options);
+    }
+
+    public Task Publish<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors
+                                                          | DynamicallyAccessedMemberTypes.NonPublicConstructors
+                                                          | DynamicallyAccessedMemberTypes.PublicProperties
+                                                          | DynamicallyAccessedMemberTypes.Interfaces)] T>(Action<T> messageConstructor, PublishOptions publishOptions, CancellationToken cancellationToken = default)
     {
         ThrowIfClosed();
 
