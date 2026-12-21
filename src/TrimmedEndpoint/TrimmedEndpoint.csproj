@@ -19,7 +19,7 @@
   <ItemGroup>
     <!-- Temporary -->
     <PackageReference Include="NServiceBus" Version="10.3.0-alpha.4" />
-    <ProjectReference Include="..\NServiceBus.UniformSession.Tests\NServiceBus.UniformSession.Tests.csproj" />
+    <ProjectReference Include="..\UniformSession\NServiceBus.UniformSession.csproj" />
   </ItemGroup>
 
   <ItemGroup>
